@@ -390,6 +390,21 @@ def test_content_locator_anytxt_hydrates_missing_snippets_via_fragments(monkeypa
     assert result["results"][0]["snippet"] == "needle here"
 
 
+def test_anytxt_fragment_lookup_caps_failed_attempts(monkeypatch) -> None:
+    hits = [{"fid": index, "snippet": ""} for index in range(12)]
+    requested_ids = []
+
+    def unavailable_fragment(url, method, payload, *, max_bytes):
+        requested_ids.append(payload["fid"])
+        raise TimeoutError
+
+    monkeypatch.setattr(search_backends, "_query_anytxt_rpc", unavailable_fragment)
+    search_backends._hydrate_anytxt_snippets("http://winhost:9920", "needle", hits, max_bytes=1024)
+
+    assert requested_ids == [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]
+    assert all(hit["snippet"] == "" for hit in hits)
+
+
 def test_anytxt_search_count_uses_json_rpc_search_method(monkeypatch) -> None:
     monkeypatch.setenv("BRIDGE_SEARCH_ANYTXT_URL", "http://winhost:9920")
     seen = {}
@@ -1119,6 +1134,11 @@ def test_anytxt_unexpected_structure_returns_invalid_response(monkeypatch) -> No
     result = bridge_tools.content_locator("needle", target_env="windows")
     assert result["success"] is False
     assert any(e["code"] == "invalid_response" for e in result["errors"])
+
+
+def test_anytxt_wt_session_id_accepts_spaces_and_alternate_quotes() -> None:
+    bootstrap = """var w = "?wtd=fixture" + '&sid=' + 123;"""
+    assert search_backends._extract_anytxt_wt_sid(bootstrap) == "123"
 
 
 def test_anytxt_wt_live_bootstrap_controls_are_parseable() -> None:

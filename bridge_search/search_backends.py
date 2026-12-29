@@ -176,15 +176,16 @@ def _hydrate_anytxt_snippets(url: str, query: str, hits: List[Dict[str, Any]], *
     """Fill in missing AnyTXT snippets with GetFragment/GetFragmentAll when available."""
     if _anytxt_uses_legacy_search(url):
         return
-    hydrated = 0
+    attempted = 0
     for hit in hits:
-        if hydrated >= max_hydrate:
+        if attempted >= max_hydrate:
             break
         if str(hit.get("snippet") or "").strip():
             continue
         fid = hit.get("fid")
         if fid in (None, ""):
             continue
+        attempted += 1
         snippet = ""
         for method in ("ATRpcServer.Searcher.V1.GetFragment", "ATRpcServer.Searcher.V1.GetFragmentAll"):
             try:
@@ -196,7 +197,6 @@ def _hydrate_anytxt_snippets(url: str, query: str, hits: List[Dict[str, Any]], *
                 break
         if snippet:
             hit["snippet"] = snippet
-            hydrated += 1
 
 
 def _extract_anytxt_hit(item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -245,7 +245,7 @@ def _extract_anytxt_wt_token(page_html: str) -> Optional[str]:
 
 
 def _extract_anytxt_wt_sid(page_html: str) -> Optional[str]:
-    m = re.search(r"var\s+w='\?wtd=[^']+'\+\"&sid=\"\+(\d+)", page_html)
+    m = re.search(r"var\s+w\s*=\s*['\"]\?wtd=[^'\"]+['\"]\s*\+\s*[\"']&sid=[\"']\s*\+\s*(\d+)", page_html)
     return m.group(1) if m else None
 
 
